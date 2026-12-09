@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: relay-art:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Tenno Relay</title>
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./auth.css">
@@ -23,6 +23,9 @@
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 5v5h-5m5 0a8 8 0 1 0-1 7"/></symbol>
     <symbol id="i-orbit" viewBox="0 0 24 24"><path d="M19 11a7 7 0 1 1-7-7m0 7 5-6m0 0h-4m4 0v4M3 19l3-3"/></symbol>
     <symbol id="i-signal" viewBox="0 0 24 24"><path d="M2 12h4l3-7 5 14 3-7h5"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 9h6M3 9l4-4M3 9a9 9 0 1 1 1 8"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14"/></symbol>
   </svg>
   <div class="app-shell">
     <header class="titlebar" aria-label="Управление окном">
@@ -69,25 +72,31 @@
     <section class="overview-grid">
       <article class="scene-panel panel" aria-labelledby="scene-title">
         <div class="scene-copy">
-          <h2 id="scene-title">Профиль<br>Warframe</h2>
+          <h2 id="scene-title">Игровой<br>профиль</h2>
           <p id="overview-status">Подключение к игровой сессии</p>
           <button id="launch-game" type="button" class="primary-button">Запустить Warframe <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
         </div>
         <div class="scene-stage">
           <canvas id="relay-scene" tabindex="0" aria-label="Модель ретранслятора. Перетаскивайте мышью или используйте стрелки. Колесо и клавиши плюс и минус приближают модель. Двойной щелчок или Home сбрасывает вид."></canvas>
-          <div class="scene-corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
         </div>
-        <div class="scene-hint"><svg aria-hidden="true"><use href="#i-orbit"/></svg><span>Перетаскивание · вращение</span></div>
+        <div class="scene-controls" role="group" aria-label="Управление 3D-моделью">
+          <button type="button" class="icon-button" data-scene-key="-" title="Отдалить" aria-label="Отдалить"><svg aria-hidden="true"><use href="#i-minus"/></svg></button>
+          <button type="button" class="icon-button" data-scene-key="+" title="Приблизить" aria-label="Приблизить"><svg aria-hidden="true"><use href="#i-plus"/></svg></button>
+          <button type="button" class="icon-button" data-scene-key="Home" title="Сбросить вид" aria-label="Сбросить вид"><svg aria-hidden="true"><use href="#i-reset"/></svg></button>
+        </div>
       </article>
-      <div class="metrics" aria-label="Сводка профиля">
-        <article class="metric panel"><div class="metric-icon"><svg aria-hidden="true"><use href="#i-inventory"/></svg></div><div><span>Предметы</span><strong id="metric-inventory">—</strong></div></article>
-        <article class="metric panel"><div class="metric-icon"><svg aria-hidden="true"><use href="#i-mastery"/></svg></div><div><span>Мастерство</span><strong id="metric-mastery">—</strong></div></article>
-        <article class="metric panel"><div class="metric-icon"><svg aria-hidden="true"><use href="#i-stats"/></svg></div><div><span>Записей статистики</span><strong id="metric-sessions">—</strong></div></article>
-      </div>
       <article class="world-panel panel">
         <div class="panel-heading"><h2><svg aria-hidden="true"><use href="#i-signal"/></svg>Состояние мира</h2><button id="refresh-world" type="button" class="icon-button" aria-label="Обновить состояние мира" title="Обновить"><svg aria-hidden="true"><use href="#i-refresh"/></svg></button></div>
+        <div class="world-figure"><strong id="active-fissures">—</strong><span>Активные разломы</span></div>
         <p id="overview-world" class="muted" aria-live="polite">Ожидание данных</p>
+        <ul id="overview-fissures" class="world-fissures"></ul>
+        <button type="button" class="world-link" data-open-page="relics">Открыть события <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
       </article>
+      <div class="metrics" aria-label="Сводка профиля">
+        <button type="button" class="metric panel" data-open-page="inventory"><span class="metric-icon"><svg aria-hidden="true"><use href="#i-inventory"/></svg></span><span class="metric-data"><span>Предметы</span><strong id="metric-inventory">—</strong></span><svg class="metric-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        <button type="button" class="metric panel" data-open-page="mastery"><span class="metric-icon"><svg aria-hidden="true"><use href="#i-mastery"/></svg></span><span class="metric-data"><span>Мастерство</span><strong id="metric-mastery">—</strong></span><svg class="metric-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        <button type="button" class="metric panel" data-open-page="stats"><span class="metric-icon"><svg aria-hidden="true"><use href="#i-stats"/></svg></span><span class="metric-data"><span>Записей статистики</span><strong id="metric-sessions">—</strong></span><svg class="metric-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+      </div>
     </section>
   </template>
 </body>

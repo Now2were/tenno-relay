@@ -4,10 +4,18 @@ const WORLD_RAW = 'https://api.warframe.com/cdn/worldState.php';
 const ITEMS_ROOT = 'https://raw.githubusercontent.com/WFCD/warframe-items/master/data/json';
 const RELIC_DATA = 'https://drops.warframestat.us/data/relics.json';
 const DROP_DATA = 'https://drops.warframestat.us/data/missionRewards.json';
-const USER_AGENT = 'TennoRelay/0.1.0 (+https://github.com/Now2were/tenno-relay)';
+const USER_AGENT = `TennoRelay/${require('./package.json').version} (+https://github.com/Now2were/tenno-relay)`;
+const equipmentSnapshot = require('./assets/equipment-catalog.json');
 const MINUTE = 60_000;
 const PLATFORMS = new Set(['pc', 'ps4', 'xbox', 'switch', 'mobile']);
 const EQUIPMENT_CATEGORIES = ['Warframes', 'Primary', 'Secondary', 'Melee', 'Archwing', 'Arch-Gun', 'Arch-Melee', 'Pets', 'Sentinels', 'SentinelWeapons'];
+const RELIC_IMAGES = { Lith: 'RelicLithA.png', Meso: 'RelicMesoA.png', Neo: 'RelicNeoA.png', Axi: 'RelicAxiA.png', Requiem: 'RelicImmortalC.png' };
+const INVENTORY_CATALOGUES = {
+  Suits: 'Warframes', LongGuns: 'Primary', Pistols: 'Secondary', Melee: 'Melee',
+  SpaceSuits: 'Archwing', SpaceGuns: 'Arch-Gun', SpaceMelee: 'Arch-Melee',
+  Upgrades: 'Mods', RawUpgrades: 'Mods', Sentinels: 'Sentinels', SentinelWeapons: 'SentinelWeapons',
+  KubrowPets: 'Pets', MiscItems: 'Resources', Relics: 'Relics',
+};
 const responseCache = new Map();
 const loading = new Map();
 let lastMarketRequest = 0;
@@ -70,6 +78,7 @@ function getCatalog(language = 'en') {
       name: item.i18n?.[language]?.name ?? item.i18n?.en?.name ?? item.slug.replaceAll('_', ' '),
       gameRef: item.gameRef ?? null,
       tags: Array.isArray(item.tags) ? item.tags : [],
+      image: item.i18n?.[language]?.thumb ?? item.i18n?.en?.thumb ?? null,
     }));
   });
 }
@@ -198,6 +207,7 @@ async function getRelics(query = '') {
     if (!Array.isArray(data?.relics)) throw new Error('WarframeStat.us: нет данных о реликвиях');
     return data.relics.map(relic => ({
       name: `${relic.tier} ${relic.relicName}`, tier: relic.tier, refinement: relic.state,
+      image: RELIC_IMAGES[relic.tier] ?? null,
       rewards: (relic.rewards ?? []).map(item => ({ name: item.itemName, rarity: item.rarity, chance: item.chance })),
     }));
   });
@@ -211,12 +221,16 @@ async function getRelics(query = '') {
 }
 
 function getEquipmentCategory(category) {
+  if (Object.hasOwn(equipmentSnapshot, category)) return Promise.resolve(equipmentSnapshot[category]);
   return fromCache(`equipment:${category}`, 360 * MINUTE, async () => {
-    const data = await requestJson(`${ITEMS_ROOT}/${category}.json`, 'WFCD');
+    const data = await requestJson(`${ITEMS_ROOT}/${category}.json`, 'WFCD').catch(() =>
+      requestJson(`https://cdn.jsdelivr.net/gh/WFCD/warframe-items@master/data/json/${category}.json`, 'WFCD'));
     if (!Array.isArray(data)) throw new Error('WFCD: каталог снаряжения недоступен');
-    return data.filter(item => item.masterable === true && item.name && item.uniqueName).map(item => ({
+    return data.filter(item => item.name && item.uniqueName).map(item => ({
       name: item.name, gameRef: item.uniqueName, category, type: item.type, masteryReq: item.masteryReq ?? null,
-      maxRank: item.maxLevelCap ?? 30, credits: item.buildPrice ?? null, buildTime: item.buildTime ?? null,
+      image: item.imageName ?? null, masterable: item.masterable === true,
+      maxRank: item.maxLevelCap ?? (item.category === 'Mods' ? null : 30), credits: item.buildPrice ?? null, buildTime: item.buildTime ?? null,
+      rarity: item.rarity ?? null, polarity: item.polarity ?? null,
       components: (item.components ?? []).map(component => ({
         name: component.name ?? component.uniqueName?.split('/').pop() ?? '—',
         gameRef: component.uniqueName, quantity: component.itemCount ?? 1,
@@ -227,10 +241,28 @@ function getEquipmentCategory(category) {
 
 async function getEquipment(query = '', category = '') {
   const needle = typeof query === 'string' ? query.trim().toLowerCase().slice(0, 100) : '';
-  if (category && !EQUIPMENT_CATEGORIES.includes(category)) throw new Error('Неизвестная категория снаряжения');
-  const groups = await Promise.all((category ? [category] : EQUIPMENT_CATEGORIES).map(getEquipmentCategory));
-  return groups.flat().filter(item => item.name.toLowerCase().includes(needle) || item.gameRef.toLowerCase().includes(needle))
-    .sort((a, b) => a.name.localeCompare(b.name)).slice(0, 100);
+  const categories = category === 'Weapons' ? ['Primary', 'Secondary', 'Melee'] : category ? [category] : EQUIPMENT_CATEGORIES;
+  if (categories.some(name => name !== 'Mods' && !EQUIPMENT_CATEGORIES.includes(name))) throw new Error('Неизвестная категория снаряжения');
+  const matches = item =>
+    (item.masterable || item.category === 'Mods') &&
+    (category !== 'Warframes' || item.type === 'Warframe') &&
+    (item.name.toLowerCase().includes(needle) || item.gameRef.toLowerCase().includes(needle));
+  const items = categories.flatMap(name => equipmentSnapshot[name] ?? []).filter(matches);
+  if (!items.length && !category && needle) {
+    const groups = await Promise.allSettled(categories.filter(name => !Object.hasOwn(equipmentSnapshot, name)).map(getEquipmentCategory));
+    items.push(...groups.flatMap(group => group.status === 'fulfilled' ? group.value.filter(matches) : []));
+    if (!items.length && groups.every(group => group.status === 'rejected')) throw new Error('Каталог WFCD временно недоступен');
+  }
+  return items.sort((a, b) => a.name.localeCompare(b.name)).slice(0, 100);
+}
+
+async function getInventoryArtwork(rows) {
+  const items = rows.filter(row => row && Object.hasOwn(INVENTORY_CATALOGUES, row.collection) && typeof row.gameRef === 'string');
+  const categories = [...new Set(items.map(item => INVENTORY_CATALOGUES[item.collection]))];
+  const groups = await Promise.allSettled(categories.map(getEquipmentCategory));
+  const catalog = new Map(groups.flatMap(group => group.status === 'fulfilled'
+    ? group.value.map(item => [item.gameRef.toLowerCase(), item.image]) : []));
+  return Object.fromEntries(items.map(item => [item.gameRef, catalog.get(item.gameRef.toLowerCase()) ?? null]));
 }
 
 async function getMissionDrops(query) {
@@ -256,4 +288,4 @@ async function getMissionDrops(query) {
   }).sort((a, b) => b.chance - a.chance).slice(0, 100);
 }
 
-module.exports = { searchMarket, getQuotes, getWorldState, getCatalog, getRelics, getEquipment, getMissionDrops };
+module.exports = { searchMarket, getQuotes, getWorldState, getCatalog, getRelics, getEquipment, getInventoryArtwork, getMissionDrops };

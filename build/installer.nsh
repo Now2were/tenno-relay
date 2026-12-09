@@ -1,7 +1,7 @@
 !macro customHeader
   BrandingText "TENNO RELAY  /  WINDOWS"
-  !define /redef MUI_BGCOLOR "171B23"
-  !define /redef MUI_TEXTCOLOR "E4E9F1"
+  !define /redef MUI_BGCOLOR "1B1428"
+  !define /redef MUI_TEXTCOLOR "F3EDFC"
   !define MUI_FINISHPAGE_TITLE "Tenno Relay установлен"
   !define MUI_FINISHPAGE_TEXT "Откройте приложение, чтобы перейти к профилю Warframe и событиям мира."
 !macroend

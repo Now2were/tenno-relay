@@ -1,13 +1,13 @@
 const TAU = Math.PI * 2;
 const DEFAULT_VIEW = { yaw: -.45, pitch: .29, zoom: 1 };
 const COLORS = {
-  steel: [127, 147, 176],
-  dark: [52, 65, 87],
-  bevel: [187, 199, 222],
-  charcoal: [29, 37, 54],
-  pane: [83, 106, 170],
-  light: [167, 193, 255],
-  white: [211, 226, 255],
+  steel: [130, 123, 151],
+  dark: [48, 40, 65],
+  bevel: [187, 174, 218],
+  charcoal: [30, 25, 45],
+  pane: [120, 71, 203],
+  light: [197, 138, 255],
+  white: [234, 215, 255],
 };
 
 function polygon(faces, vertices, material = 'steel') {
@@ -180,9 +180,9 @@ export function mountScene(canvas) {
 
     ctx.clearRect(0, 0, width, height);
     const glow = ctx.createRadialGradient(cx, cy, 1, cx, cy, scale * 1.7);
-    glow.addColorStop(0, '#9eb6ff37');
-    glow.addColorStop(.55, '#5071b82e');
-    glow.addColorStop(1, '#5071b800');
+    glow.addColorStop(0, '#c58cff69');
+    glow.addColorStop(.55, '#8649dd35');
+    glow.addColorStop(1, '#8649dd00');
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, width, height);
 
@@ -217,14 +217,14 @@ export function mountScene(canvas) {
       gradient.addColorStop(1, swatch(face.material, face.shade * .76));
       ctx.fillStyle = gradient;
       ctx.fill();
-      ctx.strokeStyle = face.material === 'light' || face.material === 'white' ? '#b9c9ffaf' : '#0a101c8f';
+      ctx.strokeStyle = face.material === 'light' || face.material === 'white' ? '#e5c1ffd9' : '#120d219d';
       ctx.lineWidth = face.material === 'light' || face.material === 'white' ? .85 : .62;
       ctx.stroke();
     }
 
     ctx.save();
     ctx.translate(base[0], base[1]);
-    ctx.strokeStyle = '#9bade966';
+    ctx.strokeStyle = '#c9a0ff88';
     ctx.setLineDash([2, 5]);
     ctx.beginPath();
     ctx.ellipse(0, 0, scale * 1.48, scale * .31, 0, .12, Math.PI - .12);

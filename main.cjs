@@ -1,12 +1,16 @@
-const { app, BrowserWindow, Menu, Tray, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, Menu, Tray, ipcMain, shell, protocol } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const { createGameMonitor } = require('./game.cjs');
-const { searchMarket, getQuotes, getWorldState, getEquipment, getRelics, getMissionDrops } = require('./feeds.cjs');
+const { searchMarket, getQuotes, getWorldState, getEquipment, getInventoryArtwork, getRelics, getMissionDrops } = require('./feeds.cjs');
 const { registerAuth } = require('./auth-service.cjs');
+const { registerArtwork } = require('./artwork.cjs');
+
+protocol.registerSchemesAsPrivileged([{ scheme: 'relay-art', privileges: { standard: true, secure: true } }]);
 
 const smoke = process.argv.includes('--relay-smoke');
 const screenshotIndex = process.argv.indexOf('--relay-screenshot');
+const previewIndex = process.argv.indexOf('--relay-preview');
 const icon = path.join(__dirname, 'build', 'icon.png');
 let window;
 let tray;
@@ -30,7 +34,7 @@ function createWindow() {
     show: false,
     frame: false,
     icon,
-    backgroundColor: '#0b0d12',
+    backgroundColor: '#0a0811',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       sandbox: true,
@@ -69,7 +73,8 @@ function installHandlers() {
   handle('relay:game', () => monitor.getSnapshot());
   handle('relay:world', () => getWorldState());
   handle('relay:search', query => searchMarket(String(query ?? '').slice(0, 100)));
-  handle('relay:equipment', query => getEquipment(String(query ?? '').slice(0, 100)));
+  handle('relay:equipment', (query, category) => getEquipment(String(query ?? '').slice(0, 100), category));
+  handle('relay:inventory-artwork', items => Array.isArray(items) ? getInventoryArtwork(items.slice(0, 300)) : {});
   handle('relay:relics', query => getRelics(String(query ?? '').slice(0, 100)));
   handle('relay:mission-drops', query => getMissionDrops(String(query ?? '').slice(0, 100)));
   handle('relay:quotes', (slug, platform) => {
@@ -101,7 +106,8 @@ function installHandlers() {
 
 async function runSmoke() {
   try {
-    const result = await window.webContents.executeJavaScript('window.relaySmoke()');
+    const preview = previewIndex >= 0 ? process.argv[previewIndex + 1] : 'overview';
+    const result = await window.webContents.executeJavaScript(`window.relaySmoke(${JSON.stringify(preview)})`);
     if (screenshotIndex >= 0 && process.argv[screenshotIndex + 1]) {
       await fs.writeFile(process.argv[screenshotIndex + 1], (await window.webContents.capturePage()).toPNG());
     }
@@ -124,6 +130,7 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.on('window-all-closed', () => app.quit());
   app.whenReady().then(async () => {
+    registerArtwork(protocol, path.join(app.getPath('userData'), 'item-artwork'), app.getVersion());
     monitor = createGameMonitor(app, state => {
       if (window && !window.isDestroyed()) window.webContents.send('relay:game-update', state);
     });

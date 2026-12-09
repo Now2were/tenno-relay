@@ -85,9 +85,18 @@ function empty(text) {
   return `<div class="empty relay-empty">${escape(text)}</div>`;
 }
 
-function table(head, rows) {
+function art(provider, file) {
+  const url = file ? `relay-art://${provider}/${String(file).split('/').map(encodeURIComponent).join('/')}` : '';
+  return `<span class="item-art" aria-hidden="true"><svg><use href="#i-inventory"/></svg>${url ? `<img src="${escape(url)}" alt="" loading="lazy" decoding="async">` : ''}</span>`;
+}
+
+function itemLabel(label, file, provider = 'wfcd') {
+  return `<span class="item-label">${art(provider, file)}<span>${escape(label)}</span></span>`;
+}
+
+function table(head, rows, firstCell) {
   if (!rows.length) return empty('Записей пока нет.');
-  return `<div class="table-wrap"><table class="relay-table"><thead><tr>${head.map(cell => `<th scope="col">${escape(cell)}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${row.map(cell => `<td>${escape(cell ?? '—')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  return `<div class="table-wrap"><table class="relay-table"><thead><tr>${head.map(cell => `<th scope="col">${escape(cell)}</th>`).join('')}</tr></thead><tbody>${rows.map((row, rowIndex) => `<tr>${row.map((cell, index) => `<td>${index === 0 && firstCell ? firstCell(cell, rowIndex) : escape(cell ?? '—')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
 function updateHeader() {
@@ -105,15 +114,27 @@ function overviewMetrics() {
   put('#metric-mastery', number(game.stats?.masteryRank));
   put('#metric-sessions', number(history().length));
   put('#overview-status', phases[game.status] ?? phases.waiting);
-  put('#overview-world', world
-    ? `${number(world.fissures.length)} разломов · ${world.traders.length ? 'данные о Баро' : 'нет данных о Баро'}`
+  put('#active-fissures', number(world?.fissures.length));
+  put('#overview-world', world ? (world.traders.length ? 'Расписание Баро доступно' : 'Нет данных о Баро')
     : worldError ? 'Источник событий недоступен' : 'Загружаем состояние мира');
+  const list = $('#overview-fissures');
+  list?.replaceChildren(...(world?.fissures ?? []).slice(0, 3).map(item => {
+    const row = document.createElement('li');
+    row.textContent = item.node;
+    const tier = document.createElement('span');
+    tier.textContent = item.tier;
+    row.append(tier);
+    return row;
+  }));
 }
 
 function mountOverview() {
   screen.append($('#overview-template').content.cloneNode(true));
   const canvas = $('#relay-scene');
   if (canvas) disposeScene = mountScene(canvas);
+  screen.querySelectorAll('[data-scene-key]').forEach(button => button.addEventListener('click', () => {
+    canvas?.dispatchEvent(new KeyboardEvent('keydown', { key: button.dataset.sceneKey, cancelable: true }));
+  }));
   $('#launch-game')?.addEventListener('click', runGame);
   $('#refresh-world')?.addEventListener('click', () => void loadWorld(true));
   overviewMetrics();
@@ -150,18 +171,36 @@ function renderInventory() {
     inventoryFilter = input.value;
     return (items ?? []).filter(item => `${item.name} ${item.category}`.toLowerCase().includes(filter));
   };
-  const draw = () => {
+  let revision = 0;
+  const output = $('#inventory-table');
+  const draw = async () => {
     const visible = list();
-    $('#inventory-table').innerHTML = table(['Предмет', 'Категория', 'Количество', 'Ранг'],
-      visible.slice(0, 300).map(item => [item.name, item.category, number(item.quantity), number(item.rank)])) +
-      (visible.length > 300 ? `<p class="muted">Показано 300 из ${number(visible.length)}. Уточните поиск или выгрузите список.</p>` : '');
+    const subset = visible.slice(0, 300);
+    const currentRevision = ++revision;
+    output.innerHTML = table(['Предмет', 'Категория', 'Количество', 'Ранг'],
+      subset.map(item => [item.name, item.category, number(item.quantity), number(item.rank)]), label => itemLabel(label)) +
+      (visible.length > subset.length ? `<p class="muted">Показано ${number(subset.length)} из ${number(visible.length)}. Уточните поиск или выгрузите список.</p>` : '');
+    if (!subset.length) return;
+    try {
+      const artwork = await api.inventoryArtwork(subset.map(({ collection, gameRef }) => ({ collection, gameRef })));
+      if (currentRevision !== revision || !output.isConnected) return;
+      output.querySelectorAll('tbody td:first-child').forEach((cell, index) => {
+        const row = subset[index];
+        if (artwork[row.gameRef]) cell.innerHTML = itemLabel(row.name, artwork[row.gameRef]);
+      });
+    } catch { /* Keep the item list available while the artwork catalogue is offline. */ }
   };
-  input.addEventListener('input', draw);
+  let filterTimer;
+  input.addEventListener('input', () => {
+    inventoryFilter = input.value;
+    clearTimeout(filterTimer);
+    filterTimer = setTimeout(draw, 140);
+  });
   $('#export-inventory').onclick = () => download('tenno-relay-inventory.csv', [
     ['Предмет', 'Категория', 'Количество', 'Ранг'],
     ...list().map(item => [item.name, item.category, item.quantity, item.rank])
   ]);
-  draw();
+  void draw();
 }
 
 function download(filename, rows) {
@@ -179,14 +218,18 @@ function download(filename, rows) {
 function renderMastery() {
   const records = (game.inventory ?? []).filter(item => item.mastered != null || item.experience != null || item.rank != null);
   const ordered = [...records].sort((a, b) => Number(a.mastered === true) - Number(b.mastered === true));
-  screen.innerHTML = panel('Прогресс мастерства',
+  screen.innerHTML = panel('Каталог снаряжения',
+    '<form id="foundry-form" class="toolbar"><select name="category" aria-label="Категория"><option value="Warframes">Варфреймы</option><option value="Weapons">Оружие</option><option value="Mods">Моды</option><option value="">Всё снаряжение</option></select><input name="query" type="search" placeholder="Например, Volt Prime" aria-label="Название предмета"><button type="submit">Найти</button></form><div id="foundry-results" class="equipment-grid" aria-live="polite"></div>',
+    'Откройте карточку, чтобы посмотреть характеристики и состав рецепта.') +
+    panel('Прогресс мастерства',
     `<div class="relay-metrics"><span>Ранг <strong>${number(game.stats?.masteryRank)}</strong></span><span>Очки <strong>${number(game.stats?.masteryExperience)}</strong></span><span>Освоено по данным GEP <strong>${records.length ? number(records.filter(item => item.mastered === true).length) : '—'}</strong></span></div>` +
     table(['Предмет', 'Ранг', 'Опыт', 'Освоение'], ordered.slice(0, 150).map(item =>
       [item.name, number(item.rank), number(item.experience), item.mastered === true ? 'Освоен' : item.mastered === false ? 'В процессе' : '—'])),
-    'Здесь показан прогресс предметов, для которых игровой источник передал ранг, опыт или статус.') +
-    panel('Кузница', '<form id="foundry-form" class="toolbar"><input name="query" type="search" required placeholder="Например, Volt Prime" aria-label="Название предмета"><button type="submit">Найти рецепт</button></form><div id="foundry-results" aria-live="polite"></div>',
-      'Каталог снаряжения, требования и компоненты. Наличие проверяется по текущему снимку инвентаря.');
+    'Здесь показан прогресс предметов, для которых игровой источник передал ранг, опыт или статус.');
+  const form = $('#foundry-form');
   bindCatalogue('#foundry-form', '#foundry-results', api.equipment, equipmentCards);
+  form.elements.category.addEventListener('change', () => form.requestSubmit());
+  form.requestSubmit();
 }
 
 function bindCatalogue(formSelector, resultsSelector, request, format) {
@@ -198,7 +241,7 @@ function bindCatalogue(formSelector, resultsSelector, request, format) {
     button.disabled = true;
     output.textContent = 'Загружаем каталог…';
     try {
-      const rows = await request(form.elements.query.value);
+      const rows = await request(form.elements.query.value, form.elements.category?.value);
       output.innerHTML = rows.length ? format(rows) : empty('Совпадений нет.');
     } catch { output.innerHTML = empty('Каталог временно недоступен.'); }
     finally { button.disabled = false; }
@@ -211,14 +254,16 @@ function equipmentCards(items) {
     const ready = item.components.filter(component => (counts.get(component.gameRef) ?? 0) >= component.quantity).length;
     const summary = [
       Number.isFinite(item.masteryReq) ? `Мастерство ${number(item.masteryReq)}` : '',
+      item.rarity ?? '',
+      item.polarity ? `Полярность · ${item.polarity}` : '',
       Number.isFinite(item.credits) ? `${number(item.credits)} кредитов` : '',
       item.buildTime > 0 ? `${number(Math.round(item.buildTime / 60))} мин. изготовления` : '',
       game.updatedAt && item.components.length ? `${ready} из ${item.components.length} компонентов в наличии` : ''
     ].filter(Boolean).join(' · ');
-    return `<details class="relay-entry"><summary>${escape(item.name)}</summary><p class="muted">${escape(summary || item.category)}</p>` +
+    return `<details class="relay-entry equipment-card"><summary>${art('wfcd', item.image)}<span>${escape(item.name)}<small>${escape(item.type || item.category)}</small></span></summary><div class="equipment-detail"><p class="muted">${escape(summary || item.type || item.category)}</p>` +
       (item.components.length ? table(['Компонент', 'Нужно', 'В инвентаре'], item.components.map(component =>
-        [component.name, number(component.quantity), game.updatedAt ? number(counts.get(component.gameRef) ?? 0) : '—'])) : empty('У каталога нет данных о компонентах.')) +
-      '</details>';
+        [component.name, number(component.quantity), game.updatedAt ? number(counts.get(component.gameRef) ?? 0) : '—'])) : '') +
+      '</div></details>';
   }).join('');
 }
 
@@ -295,7 +340,7 @@ function percent(chance) {
 }
 
 function relicCards(relics) {
-  return relics.slice(0, 25).map(relic => `<details class="relay-entry"><summary>${escape(relic.name)} · ${escape(relic.refinement)}</summary>` +
+  return relics.slice(0, 25).map(relic => `<details class="relay-entry"><summary>${itemLabel(`${relic.name} · ${relic.refinement}`, relic.image)}</summary>` +
     table(['Награда', 'Редкость', 'Шанс'], relic.rewards.map(item =>
       [item.name, item.rarity, percent(item.chance)])) + '</details>').join('');
 }
@@ -354,7 +399,8 @@ function renderMarket() {
       results.replaceChildren();
       if (!items.length) results.textContent = 'Предметы не найдены.';
       for (const item of items.slice(0, 20)) {
-        const option = Object.assign(document.createElement('button'), { textContent: item.name, type: 'button' });
+        const option = Object.assign(document.createElement('button'), { type: 'button' });
+        option.innerHTML = itemLabel(item.name, item.image, 'market');
         option.onclick = () => void showQuote(item, form.elements.platform.value, option);
         results.append(option);
       }
@@ -374,7 +420,7 @@ async function showQuote(item, platform, button) {
     if (sequence !== quoteSequence || !target.isConnected) return;
     const orders = (title, items) => panel(title, table(['Игрок', 'Платина', 'Количество', 'Статус'],
       items.map(order => [order.name, number(order.platinum), number(order.quantity), ({ ingame: 'В игре', online: 'В сети', offline: 'Не в сети' })[order.status] ?? order.status])));
-    target.innerHTML = `<h3>${escape(item.name)}</h3><button id="open-market" type="button">Открыть на сайте</button><div class="relay-columns">${orders('Продажа', quote.sell)}${orders('Покупка', quote.buy)}</div>`;
+    target.innerHTML = `<h3>${itemLabel(item.name, item.image, 'market')}</h3><button id="open-market" type="button">Открыть на сайте</button><div class="relay-columns">${orders('Продажа', quote.sell)}${orders('Покупка', quote.buy)}</div>`;
     target.querySelector('#open-market').onclick = () => void api.marketPage(item.slug);
   } catch {
     if (sequence === quoteSequence && target.isConnected) target.textContent = 'Предложения сейчас недоступны.';
@@ -450,7 +496,8 @@ function navigate(next) {
     else button.removeAttribute('aria-current');
   });
   screen.replaceChildren();
-  screen.scrollTop = 0;
+  $('.main').scrollTop = 0;
+  screen.dataset.view = next;
   if (next === 'overview') mountOverview();
   if (next === 'inventory') renderInventory();
   if (next === 'mastery') renderMastery();
@@ -499,6 +546,15 @@ async function windowAction(action) {
 }
 
 document.querySelectorAll('[data-page]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.page)));
+screen.addEventListener('click', event => {
+  const shortcut = event.target.closest('[data-open-page]');
+  if (shortcut) navigate(shortcut.dataset.openPage);
+});
+screen.addEventListener('load', event => {
+  if (event.target instanceof HTMLImageElement && event.target.parentElement?.classList.contains('item-art')) {
+    event.target.classList.add('is-loaded');
+  }
+}, true);
 $('#account-button')?.addEventListener('click', () => navigate('account'));
 for (const action of ['minimize', 'maximize', 'close']) {
   $(`#window-${action}`)?.addEventListener('click', () => void windowAction(action));
@@ -515,11 +571,12 @@ void api.background(read('relay:background', true));
 void api.pin(read('relay:pin', false));
 navigate('overview');
 
-window.relaySmoke = async () => {
+window.relaySmoke = async (preview = 'overview') => {
   const results = [];
   for (const key of Object.keys(names)) {
     navigate(key);
-    results.push({ page: key, rendered: screen.childElementCount > 0 });
+    const main = $('.main');
+    results.push({ page: key, rendered: screen.childElementCount > 0, fits: main.scrollWidth <= main.clientWidth + 1 });
   }
   const fixtures = [
     rewardRotation('standard', 4) === 'C',
@@ -528,18 +585,48 @@ window.relaySmoke = async () => {
     rewardRotation('disruption', 3, 4) === 'C',
     rewardRotation('disruption', 1, 4) === 'B'
   ];
-  navigate('overview');
   const remote = {};
   for (const [name, promise] of Object.entries({
     world: api.world(),
     market: api.search('Volt Prime Set'),
     relics: api.relics('Lith A1'),
-    equipment: api.equipment('Acceltra'),
+    equipment: api.equipment('Acceltra', 'Weapons'),
     drops: api.missionDrops('Hydron'),
     game: api.game()
   })) {
     try { remote[name] = Boolean(await promise); }
     catch (error) { remote[name] = String(error); }
   }
-  return { ok: results.every(result => result.rendered) && fixtures.every(Boolean) && remote.game === true, results, fixtures, remote };
+  const [frames, mods, listings] = await Promise.all([
+    api.equipment('Ash', 'Warframes'), api.equipment('Abating Link', 'Mods'), api.search('Volt Prime Set').catch(() => [])
+  ]);
+  async function checkArt(provider, file) {
+    if (!file) return false;
+    const container = document.createElement('span');
+    container.innerHTML = art(provider, file);
+    const img = container.querySelector('img');
+    img.loading = 'eager';
+    try { await img.decode(); return img.naturalWidth > 0; }
+    catch { return false; }
+  }
+  const images = await Promise.all([
+    checkArt('wfcd', frames[0]?.image), checkArt('wfcd', mods[0]?.image), checkArt('market', listings[0]?.image)
+  ]);
+  navigate(preview === 'mods' ? 'mastery' : preview);
+  if (preview === 'mods') {
+    const form = $('#foundry-form');
+    for (let attempt = 0; attempt < 20 && form.querySelector('button').disabled; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    form.elements.category.value = 'Mods';
+    form.requestSubmit();
+  }
+  if (preview === 'mastery' || preview === 'mods') {
+    for (let attempt = 0; attempt < 42 && screen.querySelectorAll('.equipment-card .is-loaded').length < 10; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 200));
+    }
+  }
+  await new Promise(resolve => setTimeout(resolve, 400));
+  return { ok: results.every(result => result.rendered && result.fits) && fixtures.every(Boolean) && remote.game === true,
+    results, fixtures, remote, images: { warframe: images[0], mod: images[1], market: images[2] } };
 };
