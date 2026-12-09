@@ -6,6 +6,7 @@ const RELIC_DATA = 'https://drops.warframestat.us/data/relics.json';
 const DROP_DATA = 'https://drops.warframestat.us/data/missionRewards.json';
 const USER_AGENT = `TennoRelay/${require('./package.json').version} (+https://github.com/Now2were/tenno-relay)`;
 const equipmentSnapshot = require('./assets/equipment-catalog.json');
+const { normalizeMissionDrops } = require('./loot-plan.cjs');
 const MINUTE = 60_000;
 const PLATFORMS = new Set(['pc', 'ps4', 'xbox', 'switch', 'mobile']);
 const EQUIPMENT_CATEGORIES = ['Warframes', 'Primary', 'Secondary', 'Melee', 'Archwing', 'Arch-Gun', 'Arch-Melee', 'Pets', 'Sentinels', 'SentinelWeapons'];
@@ -268,20 +269,8 @@ async function getInventoryArtwork(rows) {
 async function getMissionDrops(query) {
   const words = String(query ?? '').trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length || words.join('').length < 2) return [];
-  const catalog = await fromCache('mission-drops', 360 * MINUTE, async () => {
-    const data = await requestJson(DROP_DATA, 'WarframeStat.us');
-    if (!data?.missionRewards || typeof data.missionRewards !== 'object') {
-      throw new Error('WarframeStat.us: нет таблицы наград миссий');
-    }
-    return Object.entries(data.missionRewards).flatMap(([planet, locations]) =>
-      Object.entries(locations ?? {}).flatMap(([node, mission]) => {
-        const groups = Array.isArray(mission?.rewards) ? [['—', mission.rewards]] : Object.entries(mission?.rewards ?? {});
-        return groups.flatMap(([rotation, rewards]) => Array.isArray(rewards) ? rewards.map(reward => ({
-          planet, node, mission: mission.gameMode, rotation, name: reward.itemName, chance: reward.chance,
-        })) : []);
-      })
-    );
-  });
+  const catalog = await fromCache('mission-drops', 360 * MINUTE, async () =>
+    normalizeMissionDrops(await requestJson(DROP_DATA, 'WarframeStat.us').catch(() => require('./assets/mission-drops.json'))));
   return catalog.filter(row => {
     const terms = `${row.name} ${row.planet} ${row.node} ${row.mission}`.toLowerCase();
     return words.every(word => terms.includes(word));

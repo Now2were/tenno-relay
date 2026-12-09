@@ -5,6 +5,7 @@ const { createGameMonitor } = require('./game.cjs');
 const { searchMarket, getQuotes, getWorldState, getEquipment, getInventoryArtwork, getRelics, getMissionDrops } = require('./feeds.cjs');
 const { registerAuth } = require('./auth-service.cjs');
 const { registerArtwork } = require('./artwork.cjs');
+const { getLootGoals, getLootRoute } = require('./loot-plan.cjs');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'relay-art', privileges: { standard: true, secure: true } }]);
 
@@ -77,6 +78,9 @@ function installHandlers() {
   handle('relay:inventory-artwork', items => Array.isArray(items) ? getInventoryArtwork(items.slice(0, 300)) : {});
   handle('relay:relics', query => getRelics(String(query ?? '').slice(0, 100)));
   handle('relay:mission-drops', query => getMissionDrops(String(query ?? '').slice(0, 100)));
+  handle('relay:loot-goals', query => getLootGoals(String(query ?? '').slice(0, 150)));
+  handle('relay:loot-route', targets => getLootRoute(Array.isArray(targets)
+    ? targets.slice(0, 6).filter(name => typeof name === 'string').map(name => name.slice(0, 150)) : []));
   handle('relay:quotes', (slug, platform) => {
     if (typeof slug !== 'string' || !/^[a-z0-9_]{1,120}$/.test(slug)) {
       throw new Error('Выберите предмет из результатов поиска.');

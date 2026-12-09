@@ -1,12 +1,13 @@
-import { mountScene } from './scene.js';
+import { mountSignal } from './signal.js';
 import { mountAuth } from './auth.js';
 import { rotationGuide, rewardRotation } from './rotations.js';
+import { mountLootRoute } from './loot-route.js';
 
 const api = window.relay;
 const screen = document.querySelector('#screen');
 const names = {
   overview: 'Обзор', inventory: 'Инвентарь', mastery: 'Мастерство', relics: 'Реликвии',
-  market: 'Рынок', stats: 'Статистика', settings: 'Настройки', account: 'Аккаунт'
+  route: 'Маршрут добычи', market: 'Рынок', stats: 'Статистика', settings: 'Настройки', account: 'Аккаунт'
 };
 const phases = {
   waiting: 'Warframe не запущена',
@@ -24,7 +25,7 @@ let world;
 let worldError;
 let worldRequest;
 let page = '';
-let disposeScene;
+let disposeSignal;
 let windowAnimating = false;
 let inventoryFilter = '';
 let rewardOptions = [];
@@ -130,11 +131,8 @@ function overviewMetrics() {
 
 function mountOverview() {
   screen.append($('#overview-template').content.cloneNode(true));
-  const canvas = $('#relay-scene');
-  if (canvas) disposeScene = mountScene(canvas);
-  screen.querySelectorAll('[data-scene-key]').forEach(button => button.addEventListener('click', () => {
-    canvas?.dispatchEvent(new KeyboardEvent('keydown', { key: button.dataset.sceneKey, cancelable: true }));
-  }));
+  const canvas = $('#relay-signal');
+  disposeSignal = mountSignal(canvas, canvas.parentElement);
   $('#launch-game')?.addEventListener('click', runGame);
   $('#refresh-world')?.addEventListener('click', () => void loadWorld(true));
   overviewMetrics();
@@ -487,8 +485,8 @@ let accountMounted = false;
 
 function navigate(next) {
   if (!(next in names) || next === page) return;
-  disposeScene?.();
-  disposeScene = null;
+  disposeSignal?.();
+  disposeSignal = null;
   page = next;
   put('#page-title', names[next]);
   document.querySelectorAll('[data-page]').forEach(button => {
@@ -502,6 +500,7 @@ function navigate(next) {
   if (next === 'inventory') renderInventory();
   if (next === 'mastery') renderMastery();
   if (next === 'relics') renderRelics();
+  if (next === 'route') mountLootRoute(screen, api, read, write);
   if (next === 'market') renderMarket();
   if (next === 'stats') renderStats();
   if (next === 'settings') renderSettings();
@@ -585,6 +584,21 @@ window.relaySmoke = async (preview = 'overview') => {
     rewardRotation('disruption', 3, 4) === 'C',
     rewardRotation('disruption', 1, 4) === 'B'
   ];
+  navigate('overview');
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const signal = $('#relay-signal');
+  const before = signal.toDataURL();
+  const bounds = signal.getBoundingClientRect();
+  signal.parentElement.dispatchEvent(new PointerEvent('pointermove', {
+    clientX: bounds.left + bounds.width * .82, clientY: bounds.top + bounds.height * .25
+  }));
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const signalMoved = before !== signal.toDataURL();
+  const example = await api.lootRoute(['Parry', 'Steel Fiber']);
+  const routeWorks = example.covered.length === 2 && example.steps.length > 0;
+  if (preview === 'route') {
+    write('relay:loot-goals', ['Parry', 'Steel Fiber', 'Serration'].map(name => ({ name, done: false })));
+  }
   const remote = {};
   for (const [name, promise] of Object.entries({
     world: api.world(),
@@ -627,6 +641,6 @@ window.relaySmoke = async (preview = 'overview') => {
     }
   }
   await new Promise(resolve => setTimeout(resolve, 400));
-  return { ok: results.every(result => result.rendered && result.fits) && fixtures.every(Boolean) && remote.game === true,
-    results, fixtures, remote, images: { warframe: images[0], mod: images[1], market: images[2] } };
+  return { ok: results.every(result => result.rendered && result.fits) && fixtures.every(Boolean) && remote.game === true && signalMoved && routeWorks,
+    results, fixtures, signalMoved, routeWorks, remote, images: { warframe: images[0], mod: images[1], market: images[2] } };
 };

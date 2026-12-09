@@ -14,6 +14,8 @@ contextBridge.exposeInMainWorld('relay', {
   inventoryArtwork: items => ipcRenderer.invoke('relay:inventory-artwork', items),
   relics: query => ipcRenderer.invoke('relay:relics', query),
   missionDrops: query => ipcRenderer.invoke('relay:mission-drops', query),
+  lootGoals: query => ipcRenderer.invoke('relay:loot-goals', query),
+  lootRoute: targets => ipcRenderer.invoke('relay:loot-route', targets),
   quotes: (slug, platform) => ipcRenderer.invoke('relay:quotes', slug, platform),
   launch: () => ipcRenderer.invoke('relay:launch'),
   marketPage: slug => ipcRenderer.invoke('relay:market-page', slug),

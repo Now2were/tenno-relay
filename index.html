@@ -21,11 +21,8 @@
     <symbol id="i-user" viewBox="0 0 24 24"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></symbol>
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 5v5h-5m5 0a8 8 0 1 0-1 7"/></symbol>
-    <symbol id="i-orbit" viewBox="0 0 24 24"><path d="M19 11a7 7 0 1 1-7-7m0 7 5-6m0 0h-4m4 0v4M3 19l3-3"/></symbol>
     <symbol id="i-signal" viewBox="0 0 24 24"><path d="M2 12h4l3-7 5 14 3-7h5"/></symbol>
-    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 9h6M3 9l4-4M3 9a9 9 0 1 1 1 8"/></symbol>
-    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
-    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><path d="M3 3h6v6H3zm12 12h6v6h-6zM9 6h9v9M6 9v9h9"/></symbol>
   </svg>
   <div class="app-shell">
     <header class="titlebar" aria-label="Управление окном">
@@ -46,6 +43,7 @@
           <button type="button" data-page="inventory"><svg aria-hidden="true"><use href="#i-inventory"/></svg>Инвентарь</button>
           <button type="button" data-page="mastery"><svg aria-hidden="true"><use href="#i-mastery"/></svg>Мастерство</button>
           <button type="button" data-page="relics"><svg aria-hidden="true"><use href="#i-relics"/></svg>Реликвии</button>
+          <button type="button" data-page="route"><svg aria-hidden="true"><use href="#i-route"/></svg>Маршрут добычи</button>
           <button type="button" data-page="market"><svg aria-hidden="true"><use href="#i-market"/></svg>Рынок</button>
           <button type="button" data-page="stats"><svg aria-hidden="true"><use href="#i-stats"/></svg>Статистика</button>
           <button type="button" data-page="settings" class="nav-settings"><svg aria-hidden="true"><use href="#i-settings"/></svg>Настройки</button>
@@ -70,20 +68,14 @@
   </div>
   <template id="overview-template">
     <section class="overview-grid">
-      <article class="scene-panel panel" aria-labelledby="scene-title">
-        <div class="scene-copy">
-          <h2 id="scene-title">Игровой<br>профиль</h2>
+      <article class="signal-panel panel" aria-labelledby="signal-title">
+        <canvas id="relay-signal" aria-hidden="true"></canvas>
+        <div class="signal-copy">
+          <h2 id="signal-title">Игровой<br>профиль</h2>
           <p id="overview-status">Подключение к игровой сессии</p>
           <button id="launch-game" type="button" class="primary-button">Запустить Warframe <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
         </div>
-        <div class="scene-stage">
-          <canvas id="relay-scene" tabindex="0" aria-label="Модель ретранслятора. Перетаскивайте мышью или используйте стрелки. Колесо и клавиши плюс и минус приближают модель. Двойной щелчок или Home сбрасывает вид."></canvas>
-        </div>
-        <div class="scene-controls" role="group" aria-label="Управление 3D-моделью">
-          <button type="button" class="icon-button" data-scene-key="-" title="Отдалить" aria-label="Отдалить"><svg aria-hidden="true"><use href="#i-minus"/></svg></button>
-          <button type="button" class="icon-button" data-scene-key="+" title="Приблизить" aria-label="Приблизить"><svg aria-hidden="true"><use href="#i-plus"/></svg></button>
-          <button type="button" class="icon-button" data-scene-key="Home" title="Сбросить вид" aria-label="Сбросить вид"><svg aria-hidden="true"><use href="#i-reset"/></svg></button>
-        </div>
+        <button type="button" class="signal-route" data-open-page="route"><svg aria-hidden="true"><use href="#i-route"/></svg>Маршрут добычи <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
       </article>
       <article class="world-panel panel">
         <div class="panel-heading"><h2><svg aria-hidden="true"><use href="#i-signal"/></svg>Состояние мира</h2><button id="refresh-world" type="button" class="icon-button" aria-label="Обновить состояние мира" title="Обновить"><svg aria-hidden="true"><use href="#i-refresh"/></svg></button></div>

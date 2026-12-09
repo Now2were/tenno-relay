@@ -10,7 +10,6 @@
   min-height: min(590px, 71vh);
   padding: clamp(18px, 4vw, 58px);
   border: 1px solid #aa86dc64;
-  border-radius: 22px;
   background: linear-gradient(110deg, #10091bd0, #190d282f 65%, #160e23a0), url("./assets/optical-glass.png") center / cover;
   box-shadow: var(--shine);
 }
@@ -19,7 +18,6 @@
   width: min(100%, 31rem);
   padding: clamp(1.3rem, 3vw, 2.15rem);
   border: 1px solid #e6c6ff6b;
-  border-radius: 19px;
   background: linear-gradient(135deg, #30223ac7, #130c23dc 61%, #241638d9);
   backdrop-filter: blur(20px);
   box-shadow: 0 1.25rem 3rem #05030abb, inset 0 1px #ffffff3d;
@@ -61,7 +59,6 @@
   width: 100%;
   padding: .68rem .75rem;
   border: 1px solid var(--edge-bright);
-  border-radius: 10px;
   color: var(--auth-text);
   background: #140c23cc;
   box-shadow: inset 0 1px 2px #0005;
@@ -76,7 +73,6 @@
   min-height: 2.5rem;
   padding: .55rem .85rem;
   border: 1px solid var(--auth-line);
-  border-radius: 10px;
   font: inherit;
   font-size: .82rem;
   font-weight: 650;
