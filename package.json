@@ -1,0 +1,47 @@
+{
+  "name": "tenno-relay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Windows companion for Warframe",
+  "author": "Tenno Relay",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.0"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "overwolf": {
+    "packages": ["gep"]
+  },
+  "build": {
+    "appId": "app.tennorelay.desktop",
+    "productName": "Tenno Relay",
+    "files": ["*.cjs", "*.js", "*.html", "*.css", "build/icon.ico", "build/icon.png"],
+    "directories": { "output": "release" },
+    "win": {
+      "icon": "build/icon.ico",
+      "signExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeader": "build/header.bmp",
+      "installerSidebar": "build/sidebar.bmp",
+      "uninstallerSidebar": "build/sidebar.bmp",
+      "include": "build/installer.nsh",
+      "displayLanguageSelector": false,
+      "installerLanguages": ["ru_RU"],
+      "artifactName": "Tenno-Relay-Setup-${version}.${ext}"
+    }
+  }
+}

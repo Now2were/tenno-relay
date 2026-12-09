@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Tenno Relay</title>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./auth.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-overview" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
+    <symbol id="i-inventory" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4m-9 4v10M8 5l9 4"/></symbol>
+    <symbol id="i-mastery" viewBox="0 0 24 24"><path d="M4 20h16M6 17l6-6 6 6M6 10l6-6 6 6"/></symbol>
+    <symbol id="i-relics" viewBox="0 0 24 24"><path d="M12 2l8 7-3 10-5 3-5-3-3-10zm0 0v20M4 9l8 4 8-4"/></symbol>
+    <symbol id="i-market" viewBox="0 0 24 24"><path d="M3 7h17m-4-4l4 4-4 4m5 6H4m4-4l-4 4 4 4"/></symbol>
+    <symbol id="i-stats" viewBox="0 0 24 24"><path d="M4 4v16h16M7 15l4-5 4 3 6-7"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h7m4 0h5M4 17h3m4 0h9M11 4h4v6h-4zM7 14h4v6H7z"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 5v5h-5m5 0a8 8 0 1 0-1 7"/></symbol>
+    <symbol id="i-orbit" viewBox="0 0 24 24"><path d="M19 11a7 7 0 1 1-7-7m0 7 5-6m0 0h-4m4 0v4M3 19l3-3"/></symbol>
+    <symbol id="i-signal" viewBox="0 0 24 24"><path d="M2 12h4l3-7 5 14 3-7h5"/></symbol>
+  </svg>
+  <div class="app-shell">
+    <header class="titlebar" aria-label="Управление окном">
+      <div class="title-brand"><svg class="wordmark-symbol" viewBox="0 0 32 32" aria-hidden="true"><path class="blade-top" d="M16 1 30 9 20 15 16 11 8 16 2 12Z"/><path class="blade-bottom" d="m16 31-14-8 10-6 4 4 8-5 6 4Z"/></svg><strong>TENNO <span>RELAY</span></strong></div>
+      <div class="title-divider"></div>
+      <span class="title-product">WARFRAME / КОМПАНЬОН</span>
+      <div class="window-buttons">
+        <button id="window-minimize" type="button" class="window-button" title="Свернуть" aria-label="Свернуть"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 9h10"/></svg></button>
+        <button id="window-maximize" type="button" class="window-button" title="Развернуть или восстановить" aria-label="Развернуть или восстановить"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5h9v9h-9z"/></svg></button>
+        <button id="window-close" type="button" class="window-button close-button" title="Закрыть окно" aria-label="Закрыть окно"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg></button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="sidebar">
+        <nav class="navigation" aria-label="Разделы">
+          <button type="button" data-page="overview" aria-current="page"><svg aria-hidden="true"><use href="#i-overview"/></svg>Обзор</button>
+          <button type="button" data-page="inventory"><svg aria-hidden="true"><use href="#i-inventory"/></svg>Инвентарь</button>
+          <button type="button" data-page="mastery"><svg aria-hidden="true"><use href="#i-mastery"/></svg>Мастерство</button>
+          <button type="button" data-page="relics"><svg aria-hidden="true"><use href="#i-relics"/></svg>Реликвии</button>
+          <button type="button" data-page="market"><svg aria-hidden="true"><use href="#i-market"/></svg>Рынок</button>
+          <button type="button" data-page="stats"><svg aria-hidden="true"><use href="#i-stats"/></svg>Статистика</button>
+          <button type="button" data-page="settings" class="nav-settings"><svg aria-hidden="true"><use href="#i-settings"/></svg>Настройки</button>
+        </nav>
+        <div class="account-area">
+          <div class="account-data">
+            <svg class="account-icon" aria-hidden="true"><use href="#i-user"/></svg>
+            <div class="account-text"><span>Игрок Warframe</span><strong id="player-name">Ник не получен</strong></div>
+          </div>
+          <button id="account-button" type="button" class="account-action"><span data-account-label>Войти</span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        </div>
+      </aside>
+
+      <main class="main">
+        <div class="page-header">
+          <div class="page-heading"><p id="page-kicker" class="eyebrow" hidden></p><h1 id="page-title">Обзор</h1></div>
+          <div class="connection"><span class="connection-lamp" aria-hidden="true"></span><span id="game-status" role="status">Ожидание Warframe</span></div>
+        </div>
+        <div id="screen" class="screen"></div>
+      </main>
+    </div>
+  </div>
+  <template id="overview-template">
+    <section class="overview-grid">
+      <article class="scene-panel panel" aria-labelledby="scene-title">
+        <div class="scene-copy">
+          <h2 id="scene-title">Профиль<br>Warframe</h2>
+          <p id="overview-status">Подключение к игровой сессии</p>
+          <button id="launch-game" type="button" class="primary-button">Запустить Warframe <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        </div>
+        <div class="scene-stage">
+          <canvas id="relay-scene" tabindex="0" aria-label="Модель ретранслятора. Перетаскивайте мышью или используйте стрелки. Колесо и клавиши плюс и минус приближают модель. Двойной щелчок или Home сбрасывает вид."></canvas>
+          <div class="scene-corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="scene-hint"><svg aria-hidden="true"><use href="#i-orbit"/></svg><span>Перетаскивание · вращение</span></div>
+      </article>
+      <div class="metrics" aria-label="Сводка профиля">
+        <article class="metric panel"><div class="metric-icon"><svg aria-hidden="true"><use href="#i-inventory"/></svg></div><div><span>Предметы</span><strong id="metric-inventory">—</strong></div></article>
+        <article class="metric panel"><div class="metric-icon"><svg aria-hidden="true"><use href="#i-mastery"/></svg></div><div><span>Мастерство</span><strong id="metric-mastery">—</strong></div></article>
+        <article class="metric panel"><div class="metric-icon"><svg aria-hidden="true"><use href="#i-stats"/></svg></div><div><span>Записей статистики</span><strong id="metric-sessions">—</strong></div></article>
+      </div>
+      <article class="world-panel panel">
+        <div class="panel-heading"><h2><svg aria-hidden="true"><use href="#i-signal"/></svg>Состояние мира</h2><button id="refresh-world" type="button" class="icon-button" aria-label="Обновить состояние мира" title="Обновить"><svg aria-hidden="true"><use href="#i-refresh"/></svg></button></div>
+        <p id="overview-world" class="muted" aria-live="polite">Ожидание данных</p>
+      </article>
+    </section>
+  </template>
+</body>
+</html>
