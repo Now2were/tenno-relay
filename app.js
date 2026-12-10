@@ -1,26 +1,26 @@
 import { mountSignal } from './signal.js';
-import { mountAuth } from './auth.js';
 import { rotationGuide, rewardRotation } from './rotations.js';
 import { mountLootRoute } from './loot-route.js';
+import { createGameHistory } from './game-history.js';
 
 const api = window.relay;
 const screen = document.querySelector('#screen');
 const names = {
   overview: 'Обзор', inventory: 'Инвентарь', mastery: 'Мастерство', relics: 'Реликвии',
-  route: 'Маршрут добычи', market: 'Рынок', stats: 'Статистика', settings: 'Настройки', account: 'Аккаунт'
+  route: 'Маршрут добычи', market: 'Рынок', stats: 'Статистика', settings: 'Настройки'
 };
 const phases = {
   waiting: 'Warframe не запущена',
-  'process-only': 'Игра запущена · данные профиля недоступны',
-  syncing: 'Ожидание данных профиля',
+  'process-only': 'Игра запущена · нужен Overwolf GEP',
+  syncing: 'Ожидание данных игры',
   connected: 'Игровой профиль подключён',
   unavailable: 'Игровые события недоступны'
 };
 const currencies = { credits: 'Кредиты', platinum: 'Платина', ducats: 'Дукаты', endo: 'Эндо' };
 const formatter = new Intl.NumberFormat('ru');
 const timestamp = new Intl.DateTimeFormat('ru', { dateStyle: 'short', timeStyle: 'short' });
+const gameHistory = createGameHistory(localStorage);
 let game = { running: false, status: 'waiting' };
-let session;
 let world;
 let worldError;
 let worldRequest;
@@ -56,28 +56,6 @@ function write(key, value) {
   }
 }
 
-function historyKey() {
-  if (!session?.id || !session.gameName) return null;
-  return `relay:history:${session.id}:${session.gameName.toLowerCase()}`;
-}
-
-function history() {
-  const key = historyKey();
-  return key ? read(key, []) : [];
-}
-
-function saveSnapshot() {
-  const key = historyKey();
-  if (!key || !game.running || !game.stats) return;
-  if (!game.username || game.username.toLowerCase() !== session.gameName.toLowerCase()) return;
-  const values = Object.fromEntries([...Object.keys(currencies), 'masteryRank', 'masteryExperience']
-    .map(field => [field, game.stats[field] ?? null]));
-  if (Object.values(values).every(value => value === null)) return;
-  const previous = history();
-  if (JSON.stringify(previous.at(-1)?.values) === JSON.stringify(values)) return;
-  write(key, [...previous.slice(-499), { time: Date.now(), values }]);
-}
-
 function panel(title, body, text = '') {
   return `<section class="panel relay-panel"><header><h2>${escape(title)}</h2>${text ? `<p class="muted">${escape(text)}</p>` : ''}</header>${body}</section>`;
 }
@@ -103,18 +81,16 @@ function table(head, rows, firstCell) {
 function updateHeader() {
   const status = phases[game.status] ?? phases.waiting;
   put('#game-status', status);
-  $('#game-status')?.classList.toggle('is-online', game.running === true);
-  put('#player-name', game.username || session?.gameName || 'Гость');
-  const accountLabel = $('#account-button [data-account-label]');
-  if (accountLabel) accountLabel.textContent = session ? 'Мой аккаунт' : 'Войти';
-  document.querySelector('#account-button')?.setAttribute('title', session ? 'Мой аккаунт' : 'Войти');
+  $('#game-status')?.classList.toggle('is-online', game.status === 'connected');
+  put('#player-name', game.username || 'Ник не получен');
 }
 
 function overviewMetrics() {
-  put('#metric-inventory', game.updatedAt ? number(game.inventory?.length) : '—');
+  put('#metric-inventory', game.username && game.updatedAt ? number(game.inventory?.length) : '—');
   put('#metric-mastery', number(game.stats?.masteryRank));
-  put('#metric-sessions', number(history().length));
-  put('#overview-status', phases[game.status] ?? phases.waiting);
+  put('#metric-sessions', number(gameHistory.list().length));
+  put('#overview-status', game.username ? `${game.username} · ${game.updatedAt ? 'данные обновлены' : 'ожидаем инвентарь'}`
+    : phases[game.status] ?? phases.waiting);
   put('#active-fissures', number(world?.fissures.length));
   put('#overview-world', world ? (world.traders.length ? 'Расписание Баро доступно' : 'Нет данных о Баро')
     : worldError ? 'Источник событий недоступен' : 'Загружаем состояние мира');
@@ -158,10 +134,12 @@ function showNotice(message) {
 }
 
 function renderInventory() {
-  const items = game.updatedAt ? game.inventory : null;
+  const items = game.username && game.updatedAt ? game.inventory : null;
   screen.innerHTML = panel('Игровой инвентарь',
-    `<div class="toolbar"><input id="inventory-filter" type="search" placeholder="Название или категория" aria-label="Поиск по инвентарю"><button id="export-inventory" type="button" ${items?.length ? '' : 'disabled'}>Экспорт CSV</button></div><div id="inventory-table"></div>`,
-    items ? `Снимок GEP · ${date(game.updatedAt)}` : phases[game.status]);
+    `<div class="toolbar"><input id="inventory-filter" type="search" placeholder="Название или категория" aria-label="Поиск по инвентарю"><button id="export-inventory" type="button" ${items?.length ? '' : 'disabled'}>Экспорт CSV</button></div><p class="muted" id="highlighted-item"></p><div id="inventory-table"></div>`,
+    items ? `${game.username} · обновлено ${date(game.updatedAt)}`
+      : game.username ? 'Ожидание снимка инвентаря Warframe.' : phases[game.status]);
+  updateHighlightedItem();
   const input = $('#inventory-filter');
   input.value = inventoryFilter;
   const list = () => {
@@ -175,8 +153,8 @@ function renderInventory() {
     const visible = list();
     const subset = visible.slice(0, 300);
     const currentRevision = ++revision;
-    output.innerHTML = table(['Предмет', 'Категория', 'Количество', 'Ранг'],
-      subset.map(item => [item.name, item.category, number(item.quantity), number(item.rank)]), label => itemLabel(label)) +
+    output.innerHTML = table(['Предмет', 'Категория', 'Количество', 'Ранг', 'Опыт'],
+      subset.map(item => [item.name, item.category, number(item.quantity), number(item.rank), number(item.experience)]), label => itemLabel(label)) +
       (visible.length > subset.length ? `<p class="muted">Показано ${number(subset.length)} из ${number(visible.length)}. Уточните поиск или выгрузите список.</p>` : '');
     if (!subset.length) return;
     try {
@@ -195,10 +173,18 @@ function renderInventory() {
     filterTimer = setTimeout(draw, 140);
   });
   $('#export-inventory').onclick = () => download('tenno-relay-inventory.csv', [
-    ['Предмет', 'Категория', 'Количество', 'Ранг'],
-    ...list().map(item => [item.name, item.category, item.quantity, item.rank])
+    ['Предмет', 'Категория', 'Количество', 'Ранг', 'Опыт'],
+    ...list().map(item => [item.name, item.category, item.quantity, item.rank, item.experience])
   ]);
   void draw();
+}
+
+function updateHighlightedItem() {
+  const label = $('#highlighted-item');
+  if (!label) return;
+  const item = game.username && game.highlighted?.name;
+  label.hidden = !item;
+  label.textContent = item ? `Выбрано в игре · ${item}` : '';
 }
 
 function download(filename, rows) {
@@ -214,7 +200,7 @@ function download(filename, rows) {
 }
 
 function renderMastery() {
-  const records = (game.inventory ?? []).filter(item => item.mastered != null || item.experience != null || item.rank != null);
+  const records = (game.username ? game.inventory ?? [] : []).filter(item => item.mastered != null || item.experience != null || item.rank != null);
   const ordered = [...records].sort((a, b) => Number(a.mastered === true) - Number(b.mastered === true));
   screen.innerHTML = panel('Каталог снаряжения',
     '<form id="foundry-form" class="toolbar"><select name="category" aria-label="Категория"><option value="Warframes">Варфреймы</option><option value="Weapons">Оружие</option><option value="Mods">Моды</option><option value="">Всё снаряжение</option></select><input name="query" type="search" placeholder="Например, Volt Prime" aria-label="Название предмета"><button type="submit">Найти</button></form><div id="foundry-results" class="equipment-grid" aria-live="polite"></div>',
@@ -436,15 +422,15 @@ function graph(records, field) {
 }
 
 function renderStats() {
-  const records = history();
+  const records = gameHistory.list();
   const statCards = Object.entries(currencies).map(([field, title]) =>
-    `<section class="panel relay-panel relay-stat"><h3>${title}</h3><strong>${number(game.stats?.[field])}</strong>${graph(records, field)}</section>`);
+    `<section class="panel relay-panel relay-stat"><h3>${title}</h3><strong>${number(game.username ? game.stats?.[field] : null)}</strong>${graph(records, field)}</section>`);
   const rows = [...records].reverse().map(row => [date(row.time), ...Object.keys(currencies).map(field => number(row.values[field]))]);
   screen.innerHTML = `<div class="relay-stat-grid">${statCards.join('')}</div>` +
     panel('История изменений', records.length
       ? '<button id="history-export" type="button">Экспорт CSV</button>' + table(['Время', ...Object.values(currencies)], rows.slice(0, 100))
-      : empty('Войдите в аккаунт, привяжите игровой ник и запустите Warframe со сборкой, поддерживающей GEP. История появится после первых игровых данных.'),
-    'До 500 последних изменений хранятся на этом компьютере отдельно для каждого профиля.');
+      : empty('История заполнится, когда Warframe передаст игровой ник и статистику через Overwolf GEP.'),
+    `До 500 последних изменений хранятся на этом компьютере отдельно для каждого игрового ника.${gameHistory.profile ? ` Профиль: ${game.username || gameHistory.profile}.` : ''}`);
   $('#history-export')?.addEventListener('click', () => download('tenno-relay-stats.csv', [['Время', ...Object.values(currencies)], ...rows]));
 }
 
@@ -453,35 +439,39 @@ function renderSettings() {
     'Чтобы полностью завершить работу, выберите «Выйти» в меню значка Tenno Relay.') +
     panel('Окно поверх игры', `<label class="relay-checkbox"><input id="pin-window" type="checkbox" ${read('relay:pin', false) ? 'checked' : ''}> Держать окно Tenno Relay поверх других окон</label>`,
       'Работает поверх игры в оконном или полноэкранном оконном режиме.') +
-    panel('Учётная запись', '<button id="manage-account" type="button">Открыть настройки входа</button>') +
+    panel('Подключение к Warframe', '<p id="sync-details" class="muted" role="status"></p><button id="refresh-game" type="button">Проверить подключение</button>',
+      'Запустите Warframe и откройте свой профиль в игре. Tenno Relay автоматически покажет доступные данные.') +
     panel('Хранение на компьютере', '<button id="clear-history" type="button">Удалить историю текущего профиля</button><p class="muted" id="clear-status" role="status"></p>');
   $('#background-mode').onchange = event => {
     write('relay:background', event.target.checked);
     void api.background(event.target.checked);
   };
-  $('#manage-account').onclick = () => navigate('account');
+  updateSyncDetails();
+  $('#refresh-game').onclick = async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try { setGame(await api.refreshGame()); }
+    catch { put('#sync-details', 'Не удалось проверить подключение.'); }
+    finally { button.disabled = false; }
+  };
   $('#pin-window').onchange = async event => {
     const checked = await api.pin(event.target.checked);
     write('relay:pin', checked);
   };
   $('#clear-history').onclick = () => {
-    const key = historyKey();
-    if (!key) { put('#clear-status', 'Сейчас игровой профиль не связан с открытым аккаунтом.'); return; }
+    if (!gameHistory.profile) { put('#clear-status', 'Пока нет сохранённого игрового профиля.'); return; }
     if (!window.confirm('Удалить сохранённую историю текущего профиля на этом компьютере?')) return;
-    localStorage.removeItem(key);
+    gameHistory.clear();
     put('#clear-status', 'История удалена.');
   };
 }
 
-function setSession(next) {
-  session = next;
-  saveSnapshot();
-  updateHeader();
+function updateSyncDetails() {
+  const details = game.lastError || (game.status === 'process-only'
+    ? 'Установленная сборка видит процесс. Для инвентаря и статистики нужна сборка Tenno Relay с Overwolf GEP.'
+    : phases[game.status] ?? phases.waiting);
+  put('#sync-details', details);
 }
-
-const accountRoot = document.createElement('section');
-accountRoot.id = 'account-screen';
-let accountMounted = false;
 
 function navigate(next) {
   if (!(next in names) || next === page) return;
@@ -504,24 +494,26 @@ function navigate(next) {
   if (next === 'market') renderMarket();
   if (next === 'stats') renderStats();
   if (next === 'settings') renderSettings();
-  if (next === 'account') {
-    screen.append(accountRoot);
-    if (!accountMounted) {
-      accountMounted = true;
-      mountAuth(accountRoot, setSession, api.auth, () => game.username);
-    }
-  }
 }
 
 function setGame(next) {
   if (!next) return;
+  const profileChanged = game.username !== next.username || game.updatedAt !== next.updatedAt || game.status !== next.status;
   game = next;
+  if (profileChanged) gameHistory.record(game);
   updateHeader();
-  saveSnapshot();
   if (page === 'overview') overviewMetrics();
   if (page === 'mastery' && !document.activeElement?.closest('#foundry-form') && !$('#foundry-results')?.textContent) renderMastery();
   if (page === 'stats') renderStats();
-  if (page === 'inventory' && document.activeElement?.id !== 'inventory-filter') renderInventory();
+  if (page === 'settings') updateSyncDetails();
+  if (page === 'inventory') {
+    if (profileChanged) {
+      const filter = $('#inventory-filter');
+      const focused = document.activeElement === filter;
+      renderInventory();
+      if (focused) $('#inventory-filter')?.focus();
+    } else updateHighlightedItem();
+  }
 }
 
 async function windowAction(action) {
@@ -554,7 +546,6 @@ screen.addEventListener('load', event => {
     event.target.classList.add('is-loaded');
   }
 }, true);
-$('#account-button')?.addEventListener('click', () => navigate('account'));
 for (const action of ['minimize', 'maximize', 'close']) {
   $(`#window-${action}`)?.addEventListener('click', () => void windowAction(action));
 }

@@ -66,3 +66,18 @@ test('selects Warframe events and clears personal data on profile change or exit
   }
   assert.equal(gep.listenerCount('new-info-update'), 0);
 });
+
+test('reports the process without inventing personal data when GEP is missing', async () => {
+  let running = true;
+  const monitor = createGameMonitor({}, () => {}, async () => running);
+  monitor.start();
+  try {
+    await monitor.refresh();
+    assert.equal(monitor.getSnapshot().status, 'process-only');
+    assert.equal(monitor.getSnapshot().username, null);
+    assert.deepEqual(monitor.getSnapshot().inventory, []);
+    running = false;
+    await monitor.refresh();
+    assert.equal(monitor.getSnapshot().status, 'waiting');
+  } finally { monitor.stop(); }
+});

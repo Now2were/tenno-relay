@@ -1,19 +1,21 @@
 {
   "name": "tenno-relay",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Windows companion for Warframe",
   "author": "Tenno Relay",
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
+    "start:gep": "ow-electron .",
     "test": "node --test",
-    "dist": "electron-builder --win nsis --x64 --publish never"
-  },
-  "dependencies": {
-    "@supabase/supabase-js": "2.120.0"
+    "dist": "electron-builder --win nsis --x64 --publish never",
+    "dist:gep:qa": "ow-electron-builder --win nsis --x64 --publish never -c.directories.output=release/gep-qa",
+    "dist:gep": "ow-electron-builder --win nsis --x64 --publish never -c.directories.output=release/gep -c.win.signExecutable=true"
   },
   "devDependencies": {
+    "@overwolf/ow-electron": "44.11.3",
+    "@overwolf/ow-electron-builder": "26.18.2",
     "electron": "45.7.0",
     "electron-builder": "26.18.0"
   },

@@ -3,7 +3,6 @@ const path = require('node:path');
 const fs = require('node:fs/promises');
 const { createGameMonitor } = require('./game.cjs');
 const { searchMarket, getQuotes, getWorldState, getEquipment, getInventoryArtwork, getRelics, getMissionDrops } = require('./feeds.cjs');
-const { registerAuth } = require('./auth-service.cjs');
 const { registerArtwork } = require('./artwork.cjs');
 const { getLootGoals, getLootRoute } = require('./loot-plan.cjs');
 
@@ -72,6 +71,7 @@ function handle(channel, callback) {
 
 function installHandlers() {
   handle('relay:game', () => monitor.getSnapshot());
+  handle('relay:refresh-game', () => monitor.refresh());
   handle('relay:world', () => getWorldState());
   handle('relay:search', query => searchMarket(String(query ?? '').slice(0, 100)));
   handle('relay:equipment', (query, category) => getEquipment(String(query ?? '').slice(0, 100), category));
@@ -105,7 +105,6 @@ function installHandlers() {
     }
     if (action === 'close') window.close();
   });
-  registerAuth(ipcMain, () => window);
 }
 
 async function runSmoke() {
@@ -138,6 +137,7 @@ if (!app.requestSingleInstanceLock()) {
     monitor = createGameMonitor(app, state => {
       if (window && !window.isDestroyed()) window.webContents.send('relay:game-update', state);
     });
+    monitor.start();
     installHandlers();
     if (!smoke) {
       tray = new Tray(icon);
@@ -149,7 +149,6 @@ if (!app.requestSingleInstanceLock()) {
       tray.on('double-click', showWindow);
     }
     await createWindow();
-    monitor.start();
     if (smoke) await runSmoke();
   }).catch(error => {
     console.error(error);

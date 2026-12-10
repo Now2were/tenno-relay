@@ -2,9 +2,16 @@
 
 ## События клиента Warframe
 
-В обычной сборке проверяется наличие процесса Warframe. Сборка на Overwolf Electron подписывается на события `game_info` и `match_info` для игры `8954`. Ник берётся из события `username`. Инвентарь, ранг и валюты отображаются по мере поступления соответствующих полей GEP. При выходе из игры текущие данные очищаются. [Документация событий Warframe](https://dev.overwolf.com/ow-electron/live-game-data-gep/supported-games/warframe/)
+В обычной сборке проверяется наличие процесса Warframe. Сборка на Overwolf Electron подписывается на `game_info` и `match_info` для игры `8954`. Ник берётся из `username`. Инвентарь, просмотренный предмет, ранг, опыт и доступные валюты отображаются по мере поступления соответствующих полей. При выходе или смене игрока текущий снимок очищается. Графики остаются в локальной истории каждого игрового ника. [Документация событий Warframe](https://dev.overwolf.com/ow-electron/live-game-data-gep/supported-games/warframe/)
 
-Для локальной проверки GEP используйте Overwolf Electron и задайте `OW_CLI_EMAIL` и `OW_CLI_API_KEY` в окружении. Для установщика с GEP нужны одобрение проекта, ключ сборки Overwolf и сертификат подписи Windows. Ключи разработчика хранятся вне приложения. [Режим разработки](https://dev.overwolf.com/ow-electron/guides/dev-tools/dev-mode/) · [Подпись релиза](https://dev.overwolf.com/ow-electron/guides/dev-tools/app-signing/)
+## Сборка GEP
+
+1. Установите зависимости командой `npm ci`.
+2. Для запуска из исходников задайте `OW_CLI_EMAIL` и `OW_CLI_API_KEY` из одобренной учётной записи Overwolf Developer Console в окружении и выполните `npm run start:gep`. Для проверки запустите Warframe и дождитесь ника и первого снимка инвентаря.
+3. Команда `npm run dist:gep:qa` создаёт установщик для первичной проверки Overwolf в `release/gep-qa/`. У него нет производственных подписей.
+4. Для распространения выполните `npm run dist:gep` с `OW_CLI_EMAIL`, `OW_CLI_API_KEY`, `OW_BUILD_KEY` и настроенным сертификатом подписи Windows. Установщик сохраняется в `release/gep/`. Держите ключи разработчика вне приложения.
+
+[Режим разработки](https://dev.overwolf.com/ow-electron/guides/dev-tools/dev-mode/) · [Подпись релиза](https://dev.overwolf.com/ow-electron/guides/dev-tools/app-signing/)
 
 ## Публичные источники
 

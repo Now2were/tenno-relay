@@ -130,7 +130,7 @@ async function detectWarframeProcess() {
   return /^"Warframe(?:\.x64(?:\.dx12)?)?\.exe","\d+"/im.test(stdout);
 }
 
-function createGameMonitor(app, onUpdate = () => {}) {
+function createGameMonitor(app, onUpdate = () => {}, detectProcess = detectWarframeProcess) {
   let state = { running: false, source: 'process', status: 'waiting', username: null,
     inventory: [], stats: emptyStats(), highlighted: null, updatedAt: null, lastError: null };
   let subscriptions = [];
@@ -140,6 +140,7 @@ function createGameMonitor(app, onUpdate = () => {}) {
   let readingGep = false;
   let packageFailure = false;
   let gep;
+  let subscribing;
   let revision = 0;
   let lastProcessedInventory;
 
@@ -204,6 +205,23 @@ function createGameMonitor(app, onUpdate = () => {}) {
     publish({ status: 'unavailable', lastError: message });
   }
 
+  async function subscribeGep() {
+    if (!gep || !monitoring) return;
+    if (subscribing) return subscribing;
+    const activeGep = gep;
+    subscribing = (async () => {
+      try {
+        const result = await activeGep.setRequiredFeatures(WARFRAME, FEATURES);
+        if (result?.success === false) throw new Error('Warframe features unavailable');
+        if (monitoring && gep === activeGep) await getGepInfo();
+      } catch {
+        if (monitoring && gep === activeGep && state.running) setGepError('Overwolf не смог подписаться на события Warframe');
+      }
+    })();
+    try { await subscribing; }
+    finally { subscribing = undefined; }
+  }
+
   function attachGep(manager) {
     if (!manager?.gep || manager.gep === gep) return;
     gep = manager.gep;
@@ -220,8 +238,7 @@ function createGameMonitor(app, onUpdate = () => {}) {
       try {
         event.enable();
         publish({ running: true, status: state.username ? 'connected' : 'syncing', lastError: null });
-        await gep.setRequiredFeatures(WARFRAME, FEATURES);
-        await getGepInfo();
+        await subscribeGep();
       } catch {
         if (monitoring) setGepError('Overwolf не смог включить события Warframe');
       }
@@ -235,9 +252,7 @@ function createGameMonitor(app, onUpdate = () => {}) {
     listen(gep, 'error', (_event, gameId) => {
       if (gameId === WARFRAME) setGepError('События Warframe временно недоступны');
     });
-    gep.setRequiredFeatures(WARFRAME, FEATURES).then(getGepInfo).catch(() => {
-      if (monitoring && state.running) setGepError('Overwolf не смог подписаться на события Warframe');
-    });
+    void subscribeGep();
   }
 
   async function poll() {
@@ -245,11 +260,11 @@ function createGameMonitor(app, onUpdate = () => {}) {
     const previousRevision = revision;
     polling = true;
     try {
-      const running = await detectWarframeProcess();
+      const running = await detectProcess();
       if (!monitoring || previousRevision !== revision) return;
       if (!running) reset();
       else if (!state.running) publish({ running: true, status: gep ? 'syncing' : packageFailure ? 'unavailable' : 'process-only' });
-      if (running) void getGepInfo();
+      if (running) await getGepInfo();
     } catch {
       if (monitoring && !state.running) publish({ status: 'unavailable', lastError: 'Не удалось проверить процесс Warframe' });
     } finally { polling = false; }
@@ -285,7 +300,13 @@ function createGameMonitor(app, onUpdate = () => {}) {
     reset();
   }
 
-  return { start, stop, getSnapshot: () => state };
+  async function refresh() {
+    await poll();
+    if (state.running && gep && state.status !== 'connected') await subscribeGep();
+    return state;
+  }
+
+  return { start, stop, refresh, getSnapshot: () => state };
 }
 
 module.exports = { createGameMonitor, normalizeInventory, detectWarframeProcess };

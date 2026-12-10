@@ -8,6 +8,7 @@ function subscribe(channel, listener) {
 
 contextBridge.exposeInMainWorld('relay', {
   game: () => ipcRenderer.invoke('relay:game'),
+  refreshGame: () => ipcRenderer.invoke('relay:refresh-game'),
   world: () => ipcRenderer.invoke('relay:world'),
   search: query => ipcRenderer.invoke('relay:search', query),
   equipment: (query, category) => ipcRenderer.invoke('relay:equipment', query, category),
@@ -22,7 +23,6 @@ contextBridge.exposeInMainWorld('relay', {
   background: enabled => ipcRenderer.invoke('relay:background', enabled),
   pin: enabled => ipcRenderer.invoke('relay:pin', enabled),
   window: action => ipcRenderer.invoke('relay:window', action),
-  auth: (action, data) => ipcRenderer.invoke('auth:request', action, data),
   onGame: listener => subscribe('relay:game-update', listener),
   onWindow: listener => subscribe('relay:window-state', listener)
 });
