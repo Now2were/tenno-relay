@@ -10,8 +10,8 @@
     "start:gep": "ow-electron .",
     "test": "node --test",
     "dist": "electron-builder --win nsis --x64 --publish never",
-    "dist:gep:qa": "ow-electron-builder --win nsis --x64 --publish never -c.directories.output=release/gep-qa",
-    "dist:gep": "ow-electron-builder --win nsis --x64 --publish never -c.directories.output=release/gep -c.win.signExecutable=true"
+    "dist:gep:qa": "ow-electron-builder --win nsis --x64 --publish never -c.directories.output=release/gep-qa -c.overwolf.requireSigning=false",
+    "dist:gep": "ow-electron-builder --win nsis --x64 --publish never -c.directories.output=release/gep -c.win.signExecutable=true -c.forceCodeSigning=true"
   },
   "devDependencies": {
     "@overwolf/ow-electron": "44.11.3",
